@@ -1,0 +1,38 @@
+{
+  "registry": "mzpkg",
+  "version": "1.0.0",
+  "updated": "2026-12-15",
+  "description": "Mozhi demo registry — add it with: mz i rg add mozhi-cb/mzpkg",
+  "packages": [
+    {
+      "name": "Random",
+      "version": "1.0.0",
+      "description": "Random-number helpers demo package, installed from this registry's v1.0.0 release tag",
+      "author": "mozhi-cb",
+      "license": "MIT",
+      "category": "demo",
+      "keywords": [
+        "random",
+        "demo",
+        "numbers"
+      ],
+      "repo": "mozhi-cb/mzpkg",
+      "tag": "v1.0.0"
+    },
+    {
+      "name": "hello",
+      "version": "1.0.0",
+      "description": "Minimal relative-package demo served from inside this registry (pkgs/hello/mod.mz)",
+      "author": "mozhi-cb",
+      "license": "MIT",
+      "category": "demo",
+      "keywords": [
+        "hello",
+        "demo",
+        "relative"
+      ],
+      "source": "pkgs/hello/mod.mz",
+      "import_as": "hello"
+    }
+  ]
+}

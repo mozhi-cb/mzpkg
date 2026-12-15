@@ -1,0 +1,101 @@
+name: registry
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate registry manifest
+        run: |
+          python3 - <<'PY'
+          import json, re
+          data = json.load(open('mozhi-registry.json'))
+          pkgs = data['packages']
+          assert isinstance(pkgs, list) and pkgs, 'packages must be a non-empty list'
+          seen = set()
+          for p in pkgs:
+              assert re.fullmatch(r'[A-Za-z_][A-Za-z0-9_-]*', p['name']), 'bad name: ' + str(p.get('name'))
+              assert p['name'] not in seen, 'duplicate package: ' + p['name']
+              seen.add(p['name'])
+              assert p.get('repo') or p.get('source') or p.get('install'), p['name'] + ': no distribution (repo/source/install)'
+              assert p.get('version'), p['name'] + ': no version'
+          print('manifest OK: %d packages' % len(pkgs))
+          PY
+      - name: Validate relative package sources exist
+        run: |
+          python3 - <<'PY'
+          import json, os
+          data = json.load(open('mozhi-registry.json'))
+          for p in data['packages']:
+              src = p.get('source') or p.get('install')
+              if src and not p.get('repo'):
+                  assert os.path.isfile(src), p['name'] + ': missing relative source ' + src
+          print('relative sources OK')
+          PY
+      - name: Registry manager self-test (auto-install relative pkg)
+        run: |
+          set -e
+          npm install -g @crossberryweb/mozhi
+          export HOME="$RUNNER_TEMP/mzhome"
+          mkdir -p "$HOME"
+          mz i rg add "$GITHUB_WORKSPACE" --name mzpkg
+          mz i rg list
+          mz i rg search hello
+          mz install hello
+          mz uninstall hello
+          mz i rg remove mzpkg
+          echo "self-test OK"
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Auto-package every pkgs/<name>/ directory
+        run: |
+          mkdir -p dist
+          python3 - <<'PY'
+          import json, os, zipfile, hashlib
+          data = json.load(open('mozhi-registry.json'))
+          lines = []
+          for p in data['packages']:
+              if p.get('repo'):
+                  continue  # released from its own repository
+              src = p.get('source') or p.get('install')
+              if not src or not os.path.isdir(os.path.dirname(src) or '.'):
+                  continue  # single-file relative packages need no zip
+              pkgdir = os.path.dirname(src)
+              if not os.path.isfile(os.path.join(pkgdir, 'mozhi.toml')):
+                  continue
+              name = p['name']
+              zpath = f'dist/{name}.mz.pkg.zip'
+              with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED) as z:
+                  for base, _, files in os.walk(pkgdir):
+                      for f in sorted(files):
+                          full = os.path.join(base, f)
+                          rel = os.path.relpath(full, pkgdir)
+                          z.write(full, f'{name}/{rel}')
+              h = hashlib.sha256(open(zpath, 'rb').read()).hexdigest()
+              lines.append(f'{h}  {name}.mz.pkg.zip')
+              print('packaged', zpath)
+          open('dist/checksums-sha256.txt', 'w').write('\n'.join(lines) + '\n')
+          PY
+      - name: Publish release with assets
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --title "mzpkg registry ${GITHUB_REF_NAME}" \
+            --notes "Auto-packaged relative packages (mz install <name> resolves them via the registry manifest)." \
+            --latest || gh release upload "${GITHUB_REF_NAME}" dist/* --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

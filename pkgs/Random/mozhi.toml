@@ -1,0 +1,10 @@
+[package]
+name = "Random"
+version = "1.0.0"
+description = "Random-number helpers demo package (mzpkg demo registry)"
+license = "MIT"
+
+# The file the interpreter loads for 'import Random'.
+entry = "src/mod.mz"
+
+[dependencies]

@@ -1,0 +1,18 @@
+# Random v1.0.0 — demo package for the mzpkg demo registry
+#
+# Released as the v1.0.0 release tag of mozhi-cb/mzpkg ("mzx release tag"):
+# the registry entry pins  "repo": "mozhi-cb/mzpkg",  "tag": "v1.0.0"
+# and 'mz install Random' fetches Random.mz.pkg.zip from that release,
+# verifying the checksum published in checksums-sha256.txt.
+#
+# Install:
+#   mz i rg add mozhi-cb/mzpkg
+#   mz install Random
+
+fn greet(who) {
+    return "Random demo package says hello to " + who + "!"
+}
+
+fn version() {
+    return "1.0.0"
+}

@@ -1,0 +1,18 @@
+# hello v1.0.0 — relative-package demo for the mzpkg demo registry
+#
+# The registry entry points at this file with a path relative to the
+# registry repository ("rg inside relative pkg"):
+#   "source": "pkgs/hello/mod.mz"
+#
+# Install:
+#   mz i rg add mozhi-cb/mzpkg
+#   mz install hello
+#   mz uninstall hello
+
+fn greet(who) {
+    return "hello, " + who + "! (from the mzpkg demo registry)"
+}
+
+fn version() {
+    return "1.0.0"
+}

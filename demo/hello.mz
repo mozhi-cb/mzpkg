@@ -1,0 +1,9 @@
+# Remote-run demo — try it:
+#
+#   mz run https://raw.githubusercontent.com/mozhi-cb/mzpkg/main/demo/hello.mz
+#
+# The launcher streams this file to a local temp copy (any size, constant
+# memory) and hands it to the interpreter.
+
+echo("hello from a remotely-run Mozhi script (mz run <url>)")
+echo("registry manager demo: mz i rg add mozhi-cb/mzpkg && mz install Random")
