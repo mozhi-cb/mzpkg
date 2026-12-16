@@ -1,7 +1,7 @@
 {
   "registry": "mzpkg",
   "version": "1.0.0",
-  "updated": "2026-12-15",
+  "updated": "2026-12-16",
   "description": "Mozhi demo registry — add it with: mz i rg add mozhi-cb/mzpkg",
   "packages": [
     {
@@ -11,11 +11,7 @@
       "author": "mozhi-cb",
       "license": "MIT",
       "category": "demo",
-      "keywords": [
-        "random",
-        "demo",
-        "numbers"
-      ],
+      "keywords": ["random", "demo", "numbers"],
       "repo": "mozhi-cb/mzpkg",
       "tag": "v1.0.0"
     },
@@ -26,13 +22,20 @@
       "author": "mozhi-cb",
       "license": "MIT",
       "category": "demo",
-      "keywords": [
-        "hello",
-        "demo",
-        "relative"
-      ],
+      "keywords": ["hello", "demo", "relative"],
       "source": "pkgs/hello/mod.mz",
       "import_as": "hello"
+    },
+    {
+      "name": "datetime",
+      "version": "1.0.0",
+      "description": "Date and time utilities: leap years, date validation, and ISO-style formatting",
+      "author": "mozhi-cb",
+      "license": "MIT",
+      "category": "utility",
+      "keywords": ["datetime", "date", "time", "calendar", "iso8601", "leap-year"],
+      "source": "pkgs/datetime/src/mod.mz",
+      "import_as": "datetime"
     }
   ]
 }
