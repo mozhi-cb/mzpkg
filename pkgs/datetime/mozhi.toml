@@ -1,0 +1,8 @@
+[package]
+name = "datetime"
+version = "1.0.0"
+description = "Portable date and time validation and formatting helpers"
+license = "MIT"
+entry = "src/mod.mz"
+
+[dependencies]
