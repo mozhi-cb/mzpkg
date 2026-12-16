@@ -1,11 +1,11 @@
-# datetime v1.0.0 — portable calendar and formatting helpers.
+# datetime v1.0.1 — portable calendar and formatting helpers.
 #
 # This package is deterministic and does not read the host system clock.
 # Pass date/time components explicitly; this keeps it portable across
 # Linux, Android, MZX, and embedded runtimes.
 
 fn version() {
-    return "1.0.0"
+    return "1.0.1"
 }
 
 fn is_leap_year(year) {
@@ -25,17 +25,17 @@ fn days_in_month(year, month) {
         }
         return 28
     }
-    if (month == 4 || month == 6 || month == 9 || month == 11) {
+    if (month == 4 or month == 6 or month == 9 or month == 11) {
         return 30
     }
-    if (month >= 1 && month <= 12) {
+    if (month >= 1 and month <= 12) {
         return 31
     }
     return 0
 }
 
 fn is_valid_date(year, month, day) {
-    if (year < 1 || month < 1 || month > 12 || day < 1) {
+    if (year < 1 or month < 1 or month > 12 or day < 1) {
         return false
     }
     return day <= days_in_month(year, month)
@@ -43,13 +43,13 @@ fn is_valid_date(year, month, day) {
 
 fn pad2(value) {
     if (value < 10) {
-        return "0" + value
+        return "0" + string(value)
     }
-    return "" + value
+    return string(value)
 }
 
 fn format_date(year, month, day) {
-    return "" + year + "-" + pad2(month) + "-" + pad2(day)
+    return string(year) + "-" + pad2(month) + "-" + pad2(day)
 }
 
 fn format_time(hour, minute, second) {
@@ -61,7 +61,7 @@ fn format_datetime(year, month, day, hour, minute, second) {
 }
 
 fn is_valid_time(hour, minute, second) {
-    return hour >= 0 && hour <= 23 &&
-           minute >= 0 && minute <= 59 &&
-           second >= 0 && second <= 59
+    return hour >= 0 and hour <= 23 and
+           minute >= 0 and minute <= 59 and
+           second >= 0 and second <= 59
 }
