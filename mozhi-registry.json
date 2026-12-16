@@ -28,7 +28,7 @@
     },
     {
       "name": "datetime",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Date and time utilities: leap years, date validation, and ISO-style formatting",
       "author": "mozhi-cb",
       "license": "MIT",
