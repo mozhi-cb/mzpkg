@@ -16,20 +16,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate registry manifest
+      - name: Validate registry and package manifests
         run: |
           python3 - <<'PY'
-          import json, re
+          import json, os, re, tomllib
           data = json.load(open('mozhi-registry.json'))
           pkgs = data['packages']
           assert isinstance(pkgs, list) and pkgs, 'packages must be a non-empty list'
           seen = set()
           for p in pkgs:
-              assert re.fullmatch(r'[A-Za-z_][A-Za-z0-9_-]*', p['name']), 'bad name: ' + str(p.get('name'))
-              assert p['name'] not in seen, 'duplicate package: ' + p['name']
-              seen.add(p['name'])
-              assert p.get('repo') or p.get('source') or p.get('install'), p['name'] + ': no distribution (repo/source/install)'
-              assert p.get('version'), p['name'] + ': no version'
+              name = p['name']
+              assert re.fullmatch(r'[A-Za-z_][A-Za-z0-9_-]*', name), 'bad name: ' + str(name)
+              assert name not in seen, 'duplicate package: ' + name
+              seen.add(name)
+              assert p.get('repo') or p.get('source') or p.get('install'), name + ': no distribution'
+              assert p.get('version'), name + ': no version'
+              if p.get('repo') == os.environ.get('GITHUB_REPOSITORY') and name == 'Random':
+                  manifest_path = f'pkgs/{name}/Mozhi.toml'
+                  assert os.path.isfile(manifest_path), name + ': missing Mozhi.toml'
+                  manifest = tomllib.load(open(manifest_path, 'rb'))
+                  assert manifest['package']['name'] == name, name + ': manifest name mismatch'
+                  entry = manifest['package']['entry']
+                  assert entry.endswith('.mzx'), name + ': MZX-only package entry must end in .mzx'
+                  assert entry.startswith('dist/'), name + ': MZX artifact must be under dist/'
           print('manifest OK: %d packages' % len(pkgs))
           PY
       - name: Validate relative package sources exist
@@ -49,11 +58,8 @@ jobs:
           npm install -g @crossberryweb/mozhi
           export HOME="$RUNNER_TEMP/mzhome"
           mkdir -p "$HOME"
-          # the registry manager ships in mozhi 3.16.1; npm publishes it via
-          # the release pipeline, so skip (with the reason) until then
           if ! mz i rg --help >/dev/null 2>&1; then
-            echo "self-test skipped: npm @crossberryweb/mozhi does not publish 3.16.1 yet"
-            echo "the registry manager (mz i rg) ships in mozhi 3.16.1 - this job goes green once published"
+            echo "self-test skipped: installed npm Mozhi does not expose mz i rg"
             exit 0
           fi
           mz i rg add "$GITHUB_WORKSPACE" --name mzpkg
@@ -69,40 +75,65 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Auto-package every pkgs/<name>/ directory
+      - name: Build checksum-verified package archives
         run: |
           mkdir -p dist
           python3 - <<'PY'
-          import json, os, zipfile, hashlib
+          import hashlib, json, os, tomllib, zipfile
           data = json.load(open('mozhi-registry.json'))
+          current_repo = os.environ['GITHUB_REPOSITORY']
           lines = []
           for p in data['packages']:
+              name = p['name']
+              if p.get('repo') == current_repo:
+                  pkgdir = os.path.join('pkgs', name)
+                  manifest_path = os.path.join(pkgdir, 'Mozhi.toml')
+                  if not os.path.isfile(manifest_path):
+                      raise SystemExit(f'{name}: missing {manifest_path}')
+                  manifest = tomllib.load(open(manifest_path, 'rb'))
+                  entry = manifest['package']['entry']
+                  if not entry.endswith('.mzx'):
+                      raise SystemExit(f'{name}: expected an MZX-only entry, got {entry}')
+                  artifact = os.path.normpath(os.path.join(pkgdir, entry))
+                  if not artifact.startswith(pkgdir + os.sep) or not os.path.isfile(artifact):
+                      raise SystemExit(f'{name}: missing or unsafe MZX artifact: {artifact}')
+                  archive_name = f'{name}.mz.pkg.zip'
+                  archive_path = os.path.join('dist', archive_name)
+                  with zipfile.ZipFile(archive_path, 'w', zipfile.ZIP_DEFLATED) as z:
+                      z.write(manifest_path, f'{name}/Mozhi.toml')
+                      z.write(artifact, f'{name}/{entry}')
+                  digest = hashlib.sha256(open(archive_path, 'rb').read()).hexdigest()
+                  lines.append(f'{digest}  {archive_name}')
+                  print('packaged MZX-only', archive_path)
+                  continue
               if p.get('repo'):
-                  continue  # released from its own repository
+                  continue
               src = p.get('source') or p.get('install')
               if not src or not os.path.isdir(os.path.dirname(src) or '.'):
-                  continue  # single-file relative packages need no zip
+                  continue
               pkgdir = os.path.dirname(src)
               if not os.path.isfile(os.path.join(pkgdir, 'mozhi.toml')):
                   continue
-              name = p['name']
-              zpath = f'dist/{name}.mz.pkg.zip'
-              with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED) as z:
+              archive_name = f'{name}.mz.pkg.zip'
+              archive_path = os.path.join('dist', archive_name)
+              with zipfile.ZipFile(archive_path, 'w', zipfile.ZIP_DEFLATED) as z:
                   for base, _, files in os.walk(pkgdir):
                       for f in sorted(files):
                           full = os.path.join(base, f)
                           rel = os.path.relpath(full, pkgdir)
                           z.write(full, f'{name}/{rel}')
-              h = hashlib.sha256(open(zpath, 'rb').read()).hexdigest()
-              lines.append(f'{h}  {name}.mz.pkg.zip')
-              print('packaged', zpath)
-          open('dist/checksums-sha256.txt', 'w').write('\n'.join(lines) + '\n')
+              digest = hashlib.sha256(open(archive_path, 'rb').read()).hexdigest()
+              lines.append(f'{digest}  {archive_name}')
+              print('packaged', archive_path)
+          if not lines:
+              raise SystemExit('no package archives were produced')
+          open('dist/checksums-sha256.txt', 'w').write(chr(10).join(lines) + chr(10))
           PY
       - name: Publish release with assets
         run: |
           gh release create "${GITHUB_REF_NAME}" dist/* \
             --title "mzpkg registry ${GITHUB_REF_NAME}" \
-            --notes "Auto-packaged relative packages (mz install <name> resolves them via the registry manifest)." \
+            --notes "Checksum-verified Mozhi package archives. MZX-only packages contain their manifest and precompiled MZX artifact only." \
             --latest || gh release upload "${GITHUB_REF_NAME}" dist/* --clobber
         env:
           GH_TOKEN: ${{ github.token }}

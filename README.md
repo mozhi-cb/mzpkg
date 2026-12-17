@@ -14,9 +14,19 @@ mz install datetime
 
 | package | version | distribution | notes |
 | --- | --- | --- | --- |
-| `Random` | 1.0.0 | release tag `v1.0.0` | checksum-verified release archive |
+| `Random` | 1.0.0 | precompiled `.mzx` only | `Mozhi.toml` points to `dist/Random.mzx`; release archive excludes source |
 | `hello` | 1.0.0 | `pkgs/hello/mod.mz` | registry-relative single-file package |
-| `datetime` | 1.0.0 | `pkgs/datetime/src/mod.mz` | registry-relative package with `mozhi.toml` |
+| `datetime` | 1.0.1 | `pkgs/datetime/src/mod.mz` | registry-relative source package with `mozhi.toml` |
+
+## Random (MZX-only)
+
+`Random` is distributed as a precompiled Mozhi MZX module. Its package manifest is
+`pkgs/Random/Mozhi.toml` and its runtime entry is
+`pkgs/Random/dist/Random.mzx`.
+
+The release workflow packages only `Mozhi.toml` and the declared `.mzx` entry
+for this package. Development source files are not included in the install archive.
+A tagged release is rejected if the declared MZX artifact is missing.
 
 ## datetime
 
@@ -49,6 +59,9 @@ runtime API rather than guessed or emulated in a portable package.
 mozhi-registry.json
 pkgs/
   Random/
+    Mozhi.toml
+    dist/Random.mzx
+    src/mod.mz              # development source; not shipped
   hello/mod.mz
   datetime/
     mozhi.toml
@@ -59,8 +72,9 @@ demo/hello.mz
 
 ## Automation
 
-On pushes to `main`, the workflow validates the registry manifest and
-relative package sources, then runs the registry-manager self-test.
-On a `v*` tag push, it packages registry-relative package directories
-containing `mozhi.toml` into `.mz.pkg.zip` archives and publishes
-SHA-256 checksums with the release.
+On pushes to `main`, the workflow validates the registry manifest and package
+metadata, then runs the registry-manager self-test.
+
+On a `v*` tag push, the workflow creates checksum-verified package archives.
+For MZX-only packages it includes only the manifest and the declared MZX file;
+source files are never copied into the package archive.
