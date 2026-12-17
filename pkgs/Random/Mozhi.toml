@@ -1,0 +1,10 @@
+[package]
+name = "Random"
+version = "1.0.0"
+description = "Random-number helpers demo package (MZX-only distribution)"
+license = "MIT"
+
+# The interpreter loads this precompiled MZX module for 'import Random'.
+entry = "dist/Random.mzx"
+
+[dependencies]
